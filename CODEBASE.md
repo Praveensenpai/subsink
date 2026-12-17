@@ -15,9 +15,11 @@ Interactive TUI / CLI Entry (src/main.rs)
   │      └──> Theme Tokens & Badges (src/tui/theme.rs)
   │
   ├──> Scanner (src/scanner.rs) ──> WalkDir ~/Videos & CWD (depth 8) ──> Deduplicated Raw Videos
+  │      └──> Sidecar Sub Detector (src/scanner/subtitles.rs) ──> Matches .srt/.ass/.ssa/.vtt/.sub
   ├──> Parser (src/parser.rs) ──> AnimeMetadata { title, episode }
   ├──> Search (src/search.rs) ──> Live Fuzzy Match & Skim Scorer ──> UnifiedAnimeEntry
   ├──> Provider (src/provider.rs)
+  │      ├──> Filter & BD/BDRip Sorter (src/provider/filter.rs)
   │      ├──> JimakuProvider (src/provider/jimaku.rs) ──> Jimaku.cc Scraper / Local Cache
   │      └──> KitsunekkoProvider (src/provider/kitsunekko.rs) ──> Kitsunekko Scraper / Local Cache
   ├──> Syncer (src/syncer.rs) ──> ALASS Audio Voice Alignment / Manual Shift
@@ -55,28 +57,28 @@ Interactive TUI / CLI Entry (src/main.rs)
   pub async fn run_tui(videos: Vec<PathBuf>, entries: Vec<UnifiedAnimeEntry>) -> Result<()>
   ```
 
-### `src/tui/app.rs` (Role: tui/state, Lines: 319)
-- **Responsibility**: Central state machine tracking current step (`SelectVideo`, `SearchAnime`, `SelectSubtitle`, `Syncing`, `Completed`), query filters, selection indices, loading indicators, and keyboard events.
+### `src/tui/app.rs` (Role: tui/state, Lines: 360)
+- **Responsibility**: Central state machine tracking current step (`SelectVideo`, `SearchAnime`, `SelectSubtitle`, `Syncing`, `Completed`), query filters, `hide_subtitled_videos` (`[Tab]` toggle), selection indices, loading indicators, and keyboard events.
 - **Types & Enums**:
   ```rust
   pub enum AppStep { SelectVideo, SearchAnime, SelectSubtitle, Syncing, Completed }
   pub enum AppAction { FetchSubtitles(UnifiedAnimeEntry, PathBuf), DownloadAndSync(SubtitleSearchResult, PathBuf), PlayMpv(PathBuf, PathBuf) }
-  pub struct App { ... }
+  pub struct App { ..., pub video_has_subtitles: Vec<bool>, pub hide_subtitled_videos: bool }
   ```
 
 ### `src/tui/theme.rs` (Role: tui/theme, Lines: 48)
 - **Responsibility**: Centralized color tokens (accent cyan, success green, magenta Jimaku badge, yellow Kitsunekko badge), rounded border block constructors, and highlighted list styles.
 
-### `src/tui/render.rs` (Role: tui/render, Lines: 114)
-- **Responsibility**: High-level layout frame orchestrator: 3-row layout (top stepper header, active step view/modal, bottom hotkey bar).
+### `src/tui/render.rs` (Role: tui/render, Lines: 118)
+- **Responsibility**: High-level layout frame orchestrator: 3-row layout (top stepper header, active step view/modal, bottom hotkey bar with `[Tab] Hide Subbed` state).
 - **Public Functions & Signatures**:
   ```rust
   pub fn render(frame: &mut Frame<'_>, app: &App)
   ```
 
-### `src/tui/views.rs` (Role: tui/views, Lines: 319)
+### `src/tui/views.rs` (Role: tui/views, Lines: 363)
 - **Responsibility**: Split two-column card rendering:
-  - Video selector: live filename filter, natural sorted list, parsed metadata inspector.
+  - Video selector: live filename filter, `[Tab]` hide-subtitled toggle, `[SUB]` badge, natural sorted list, parsed metadata & subtitle status inspector.
   - Anime database search: live fuzzy query input, candidate entries, multi-lingual name breakdown, provider availability tags.
   - Subtitle release browser: tagged releases (`[ja] [Jimaku.cc] / [Kitsunekko]`), format details, release title.
 
@@ -86,15 +88,31 @@ Interactive TUI / CLI Entry (src/main.rs)
 ### `src/search.rs` (Role: domain/search, Lines: 196)
 - **Responsibility**: Real-time fuzzy anime title search, multi-token matching, case-insensitive scoring (`SkimMatcherV2`), and fallback ranking across Romaji, English, and Japanese names.
 
-### `src/scanner.rs` (Role: infra/io, Lines: 349)
+### `src/scanner.rs` (Role: infra/io, Lines: 352)
 - **Responsibility**: Recursively scans `~/Videos` and current working directory up to depth 8 for anime video files, deduplicates canonical paths, formats relative display paths, prioritizes files in CWD, and sorts episode numbers naturally.
+- **Submodules**: `pub mod subtitles;`
+
+### `src/scanner/subtitles.rs` (Role: infra/io/subtitles, Lines: 105)
+- **Responsibility**: Detects existing sidecar subtitle files (`.srt`, `.ass`, `.ssa`, `.vtt`, `.sub`) matching a video stem or `<stem>.<tag>.<ext>` while caching per-directory reads.
+- **Public Functions & Signatures**:
+  ```rust
+  pub fn detect_videos_with_subtitles(videos: &[PathBuf]) -> Vec<bool>
+  ```
 
 ### `src/parser.rs` (Role: domain/logic, Lines: 287)
 - **Responsibility**: Extraction of anime title, season (`Option<u32>`), and episode (`Option<String>`) across scene formats (`S02E01`), standard end-of-stem numbers, end markers (`END`/`FINAL`), bracketed rips, specials with subtitles, and parent directory hierarchy fallback.
 
-### `src/provider.rs` (Role: infra/api, Lines: 393)
+### `src/provider.rs` (Role: infra/api, Lines: 353)
 - **Responsibility**: Coordinates multi-source subtitle retrieval across Jimaku.cc and Kitsunekko, maintains unified 30-day cache, resolves cross-provider titles via normalized alphanumeric hashing, and extracts subtitle files (.srt, .ass, .zip).
-- **Submodules**: `pub mod jimaku; pub mod kitsunekko;`
+- **Submodules**: `pub mod filter; pub mod jimaku; pub mod kitsunekko;`
+
+### `src/provider/filter.rs` (Role: domain/filter, Lines: 159)
+- **Responsibility**: Filters subtitle candidates for target episode/specials and stably sorts BD/BDRip/Blu-ray releases before non-BD releases while preserving provider ordering.
+- **Public Functions & Signatures**:
+  ```rust
+  pub fn is_bd_release(title: &str) -> bool
+  pub fn filter_and_sort_subtitles(files: Vec<SubtitleSearchResult>, target_ep: Option<&str>, is_special: bool) -> Vec<SubtitleSearchResult>
+  ```
 
 ### `src/provider/jimaku.rs` (Role: infra/api/jimaku, Lines: 178)
 - **Responsibility**: Jimaku.cc index caching (`jimaku_index.json`), HTML parsing, and per-entry file scraping (`entry_{id}_files.json`).
@@ -130,6 +148,10 @@ cargo fmt --check
 ```
 
 ## 6. Recent Iteration Changes
+- **2026-12-18 (v0.2.1 - BD/BDRip Priority Sorting & Subtitled Video Filter)**:
+  - Added stable BD/BDRip/Blu-ray subtitle priority sorting on top of provider ordering (`src/provider/filter.rs`).
+  - Added sidecar subtitle detection (`src/scanner/subtitles.rs`) and `[Tab]` toggle in video picker (`Hide Subbed: ON` by default) with `[SUB]` badge and status line (`src/tui/app.rs`, `src/tui/views.rs`, `src/tui/render.rs`).
+  - Added `cargo fmt --check`, `cargo clippy`, and `cargo test` steps to `.github/workflows/release.yml`.
 - **2026-11-17 (v0.1.9 - Full Ratatui TUI Interface)**:
   - Replaced line-prompt inquirer interface with a full-screen interactive **Ratatui (0.29)** TUI powered by **Crossterm (0.28)**.
   - Implemented 5-step stepper header (`Video ──► Database ──► Subtitle ──► Sync ──► Done`).

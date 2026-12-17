@@ -1,6 +1,6 @@
 use ratatui::{
     layout::{Constraint, Direction, Layout, Rect},
-    style::{Modifier, Style},
+    style::{Color, Modifier, Style},
     text::{Line, Span},
     widgets::{List, ListItem, Paragraph, Wrap},
     Frame,
@@ -36,23 +36,65 @@ fn render_video_picker(frame: &mut Frame<'_>, area: Rect, app: &App) {
         .filtered_video_indices
         .iter()
         .enumerate()
-        .map(|(display_idx, &real_idx)| {
-            let path = &app.videos[real_idx];
-            let name = path.file_name().and_then(|f| f.to_str()).unwrap_or("video");
-            let is_selected = display_idx == app.selected_video_idx;
-            let style = if is_selected {
-                style_selected()
-            } else {
-                style_normal()
-            };
-            let prefix = if is_selected { " ❯ " } else { "   " };
-            ListItem::new(format!("{}{}", prefix, name)).style(style)
-        })
+        .map(|(display_idx, &real_idx)| build_video_list_item(app, display_idx, real_idx))
         .collect();
 
-    let title = format!("Discovered Videos ({})", app.filtered_video_indices.len());
+    let title = video_list_title(app);
     let list = List::new(items).block(default_block(&title));
     frame.render_widget(list, chunks[1]);
+}
+
+fn build_video_list_item(app: &App, display_idx: usize, real_idx: usize) -> ListItem<'static> {
+    let path = &app.videos[real_idx];
+    let name = path.file_name().and_then(|f| f.to_str()).unwrap_or("video");
+    let has_sub = app
+        .video_has_subtitles
+        .get(real_idx)
+        .copied()
+        .unwrap_or(false);
+    let is_selected = display_idx == app.selected_video_idx;
+    let style = if is_selected {
+        style_selected()
+    } else {
+        style_normal()
+    };
+    let prefix = if is_selected { " ❯ " } else { "   " };
+    let mut spans = vec![Span::styled(prefix, style)];
+    if has_sub {
+        spans.push(Span::styled(
+            "[SUB] ",
+            Style::default()
+                .fg(COLOR_SUCCESS)
+                .add_modifier(Modifier::BOLD),
+        ));
+    }
+    spans.push(Span::styled(name.to_string(), style));
+    Line::from(spans).into()
+}
+
+fn video_list_title(app: &App) -> String {
+    let count = app.filtered_video_indices.len();
+    let subbed_count = app.video_has_subtitles.iter().filter(|&&has| has).count();
+    if app.hide_subtitled_videos && subbed_count > 0 {
+        format!(
+            "Discovered Videos ({} • {} subbed hidden)",
+            count, subbed_count
+        )
+    } else if subbed_count > 0 {
+        format!("Discovered Videos ({} • {} subbed)", count, subbed_count)
+    } else {
+        format!("Discovered Videos ({})", count)
+    }
+}
+
+fn labeled_line(label: &str, value: Span<'static>, color: Color) -> Line<'static> {
+    Line::from(vec![
+        Span::styled(
+            label.to_string(),
+            Style::default().fg(color).add_modifier(Modifier::BOLD),
+        ),
+        value,
+    ])
 }
 
 fn build_video_info(app: &App) -> Vec<Line<'static>> {
@@ -61,6 +103,11 @@ fn build_video_info(app: &App) -> Vec<Line<'static>> {
     };
 
     let path = &app.videos[real_idx];
+    let has_sub = app
+        .video_has_subtitles
+        .get(real_idx)
+        .copied()
+        .unwrap_or(false);
     let meta = crate::parser::parse_anime_filename(path);
     let size_str = std::fs::metadata(path)
         .map(|m| format!("{:.1} MB", m.len() as f64 / 1_048_576.0))
@@ -70,48 +117,25 @@ fn build_video_info(app: &App) -> Vec<Line<'static>> {
         .and_then(|f| f.to_str())
         .unwrap_or("")
         .to_string();
-    let path_str = path.display().to_string();
+    let sub_span = if has_sub {
+        Span::styled("Present", Style::default().fg(COLOR_SUCCESS))
+    } else {
+        Span::styled("Missing", Style::default().fg(COLOR_HIGHLIGHT))
+    };
 
     vec![
-        Line::from(vec![
-            Span::styled(
-                "File: ",
-                Style::default()
-                    .fg(COLOR_ACCENT)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::raw(file_name),
-        ]),
-        Line::from(vec![
-            Span::styled(
-                "Size: ",
-                Style::default()
-                    .fg(COLOR_ACCENT)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::raw(size_str),
-        ]),
-        Line::from(vec![
-            Span::styled(
-                "Detected Title: ",
-                Style::default()
-                    .fg(COLOR_HIGHLIGHT)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::raw(meta.title),
-        ]),
-        Line::from(vec![
-            Span::styled(
-                "Detected Episode: ",
-                Style::default()
-                    .fg(COLOR_HIGHLIGHT)
-                    .add_modifier(Modifier::BOLD),
-            ),
+        labeled_line("File: ", Span::raw(file_name), COLOR_ACCENT),
+        labeled_line("Size: ", Span::raw(size_str), COLOR_ACCENT),
+        labeled_line("Detected Title: ", Span::raw(meta.title), COLOR_HIGHLIGHT),
+        labeled_line(
+            "Detected Episode: ",
             Span::raw(meta.episode.unwrap_or_else(|| "None".into())),
-        ]),
+            COLOR_HIGHLIGHT,
+        ),
+        labeled_line("Subtitles: ", sub_span, COLOR_ACCENT),
         Line::from(vec![
             Span::styled("Full Path: ", Style::default().fg(COLOR_MUTED)),
-            Span::styled(path_str, Style::default().fg(COLOR_MUTED)),
+            Span::styled(path.display().to_string(), Style::default().fg(COLOR_MUTED)),
         ]),
     ]
 }

@@ -1,3 +1,4 @@
+pub mod filter;
 pub mod jimaku;
 pub mod kitsunekko;
 
@@ -185,51 +186,7 @@ impl SubtitleProvider {
         target_ep: Option<&str>,
         is_special: bool,
     ) -> Vec<SubtitleSearchResult> {
-        if files.len() <= 1 {
-            return files;
-        }
-
-        let is_special_file = |title: &str| -> bool {
-            let l = title.to_lowercase();
-            l.contains("sp") || l.contains("ova") || l.contains("special") || l.contains("extra")
-        };
-
-        if let Some(ep) = target_ep {
-            let ep_padded = if ep.len() == 1 {
-                format!("0{}", ep)
-            } else {
-                ep.to_string()
-            };
-
-            let filtered: Vec<SubtitleSearchResult> = files
-                .iter()
-                .filter(|r| {
-                    r.title.contains(ep)
-                        || r.title.contains(&ep_padded)
-                        || r.title.contains(&format!("E{}", ep_padded))
-                        || r.title.contains(&format!("e{}", ep_padded))
-                        || is_special_file(&r.title)
-                })
-                .cloned()
-                .collect();
-
-            if !filtered.is_empty() {
-                return filtered;
-            }
-        }
-
-        if is_special {
-            let specials: Vec<SubtitleSearchResult> = files
-                .iter()
-                .filter(|r| is_special_file(&r.title))
-                .cloned()
-                .collect();
-            if !specials.is_empty() {
-                return specials;
-            }
-        }
-
-        files
+        filter::filter_and_sort_subtitles(files, target_ep, is_special)
     }
 
     /// Download subtitle file to target destination

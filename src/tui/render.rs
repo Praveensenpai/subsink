@@ -85,7 +85,11 @@ fn step_order(step: AppStep) -> usize {
 fn render_footer(frame: &mut Frame<'_>, area: Rect, app: &App) {
     let help_text = match app.step {
         AppStep::SelectVideo => {
-            "[↑/↓] Navigate  •  [Type] Filter  •  [Enter] Select Video  •  [Esc] Quit"
+            if app.hide_subtitled_videos {
+                "[↑/↓] Navigate  •  [Type] Filter  •  [Tab] Hide Subbed: ON  •  [Enter] Select  •  [Esc] Quit"
+            } else {
+                "[↑/↓] Navigate  •  [Type] Filter  •  [Tab] Hide Subbed: OFF  •  [Enter] Select  •  [Esc] Quit"
+            }
         }
         AppStep::SearchAnime => {
             "[↑/↓] Navigate  •  [Type] Search  •  [Enter] Choose Anime  •  [Esc] Back"

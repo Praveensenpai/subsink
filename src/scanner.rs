@@ -1,3 +1,6 @@
+pub mod subtitles;
+pub use subtitles::detect_videos_with_subtitles;
+
 use anyhow::Result;
 use inquire::{Select, Text};
 use std::cmp::Ordering;

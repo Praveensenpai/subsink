@@ -22,6 +22,8 @@ pub enum AppAction {
 pub struct App {
     pub step: AppStep,
     pub videos: Vec<PathBuf>,
+    pub video_has_subtitles: Vec<bool>,
+    pub hide_subtitled_videos: bool,
     pub video_filter: String,
     pub filtered_video_indices: Vec<usize>,
     pub selected_video_idx: usize,
@@ -45,9 +47,12 @@ pub struct App {
 impl App {
     pub fn new(videos: Vec<PathBuf>, entries: Vec<UnifiedAnimeEntry>) -> Self {
         let video_count = videos.len();
+        let video_has_subtitles = crate::scanner::detect_videos_with_subtitles(&videos);
         let mut app = Self {
             step: AppStep::SelectVideo,
             videos,
+            video_has_subtitles,
+            hide_subtitled_videos: true,
             video_filter: String::new(),
             filtered_video_indices: (0..video_count).collect(),
             selected_video_idx: 0,
@@ -73,18 +78,26 @@ impl App {
 
     pub fn filter_videos(&mut self) {
         let q = self.video_filter.trim().to_lowercase();
-        if q.is_empty() {
-            self.filtered_video_indices = (0..self.videos.len()).collect();
-        } else {
-            self.filtered_video_indices = self
-                .videos
-                .iter()
-                .enumerate()
-                .filter(|(_, p)| p.to_string_lossy().to_lowercase().contains(&q))
-                .map(|(i, _)| i)
-                .collect();
-        }
+        self.filtered_video_indices = self
+            .videos
+            .iter()
+            .enumerate()
+            .filter(|(i, p)| {
+                let hidden = self.hide_subtitled_videos
+                    && self.video_has_subtitles.get(*i).copied().unwrap_or(false);
+                if hidden {
+                    return false;
+                }
+                q.is_empty() || p.to_string_lossy().to_lowercase().contains(&q)
+            })
+            .map(|(i, _)| i)
+            .collect();
         self.selected_video_idx = 0;
+    }
+
+    pub fn toggle_hide_subtitled(&mut self) {
+        self.hide_subtitled_videos = !self.hide_subtitled_videos;
+        self.filter_videos();
     }
 
     pub fn filter_animes(&mut self) {
@@ -133,6 +146,9 @@ impl App {
                     self.selected_video_idx += 1;
                 }
             }
+            KeyCode::Tab => {
+                self.toggle_hide_subtitled();
+            }
             KeyCode::Backspace => {
                 self.video_filter.pop();
                 self.filter_videos();
@@ -170,6 +186,9 @@ impl App {
                 if self.selected_anime_idx + 1 < self.filtered_anime_indices.len() {
                     self.selected_anime_idx += 1;
                 }
+            }
+            KeyCode::Tab => {
+                self.toggle_hide_subtitled();
             }
             KeyCode::Backspace => {
                 self.anime_query.pop();
@@ -315,5 +334,27 @@ mod tests {
 
         app.handle_key(mock_key(KeyCode::Char('q')));
         assert!(app.should_quit);
+    }
+
+    #[test]
+    fn test_hide_subtitled_videos_filter_toggles_with_tab() {
+        let videos = vec![
+            PathBuf::from("/anime/Ep01.mkv"),
+            PathBuf::from("/anime/Ep02.mkv"),
+        ];
+        let mut app = App::new(videos, vec![]);
+        app.video_has_subtitles = vec![true, false];
+        app.filter_videos();
+
+        assert!(app.hide_subtitled_videos);
+        assert_eq!(app.filtered_video_indices, vec![1]);
+
+        app.handle_key(mock_key(KeyCode::Tab));
+        assert!(!app.hide_subtitled_videos);
+        assert_eq!(app.filtered_video_indices, vec![0, 1]);
+
+        app.handle_key(mock_key(KeyCode::Tab));
+        assert!(app.hide_subtitled_videos);
+        assert_eq!(app.filtered_video_indices, vec![1]);
     }
 }
