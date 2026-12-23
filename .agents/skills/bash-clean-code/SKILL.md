@@ -135,17 +135,18 @@ detect_target() {
 
 ---
 
-## 8. Verification Checklist
+## 8. Quality Gate & Live Verification Checklist
 
 Before finishing changes to any shell script:
 
 ```bash
-# 1. Syntax check
+# Quality gates (not verification)
 bash -n script.sh
-
-# 2. Strict static analysis
 shellcheck -x script.sh
 
-# 3. Dry run execution
+# Live verification: execute the changed script behavior with real inputs
 ./script.sh --dry-run
+./script.sh <real-arguments-for-changed-path>
 ```
+
+> Syntax checks, ShellCheck, and `--dry-run` are gates. Verify the changed behavior by running the script with real inputs and inspecting output, exit codes, and side effects per `systematic-code-verification`.

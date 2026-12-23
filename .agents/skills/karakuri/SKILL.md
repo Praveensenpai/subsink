@@ -19,8 +19,8 @@ Agents MUST invoke `karakuri` commands during the following development lifecycl
 
 1. **Project Entry (Mandatory Latest Rules & Skills Update)**:
    - Before planning or editing code in any project, run `karakuri update`, `karakuri ensure .`, `karakuri install -g -r -y`, and (when local rule files exist) `karakuri install -p -r -y` so outdated rules and skills are replaced with the latest embedded versions.
-2. **Phase 1 Verification (Mandatory Audit)**:
-   - Before declaring any coding task, refactor, or bug fix complete, run `karakuri audit .` to guarantee zero line bloat, nesting violations, or clippy warnings.
+2. **Phase 1 Quality Gate (Mandatory Audit)**:
+   - Before declaring any coding task, refactor, or bug fix complete, run `karakuri audit .` to guarantee zero line bloat, nesting violations, or clippy warnings. This is a static quality gate, not runtime verification; pair it with the live checks in `systematic-code-verification`.
 3. **End-of-Iteration Indexing (Mandatory Digest)**:
    - Whenever source files, structs, enums, or functions are created, renamed, or modified, run `karakuri digest .` to automatically synchronize `CODEBASE.md`.
 4. **Multi-Agent Setup & Sync**:
@@ -126,12 +126,12 @@ karakuri ensure /path/to/project
 
 | Stack | Skills installed |
 | :--- | :--- |
-| **Generic** (always) | `aesthetic-readme-craft`, `git-release-craft`, `git-repo-craft`, `codebase-digest`, `systematic-code-verification`, `karakuri`, `unslop` |
-| **Rust** | `rust-clean-code` |
+| **Generic** (always) | `aesthetic-readme-craft`, `git-release-craft`, `git-repo-craft`, `codebase-digest`, `systematic-code-verification`, `karakuri`, `unslop`, `opendesignmd` |
+| **Rust** | `rust-clean-code`, `rbuild` |
 | **Python** | `python-clean-code`, `rust-style-python` |
-| **Mobile** | `compose-clean-code` |
+| **Mobile** | `compose-clean-code`, `android-app-testing` |
 | **Shell** | `bash-clean-code` |
-| **Optional** (never auto-selected) | `tayori`, `kuroko`, `cli-builder`, `frontend-design`, `web-design-guidelines`, `tui-design` |
+| **Optional** (never auto-selected) | `tayori`, `kuroko`, `telegram-bot`, `cli-builder`, `frontend-design`, `web-design-guidelines`, `tui-design`, `xerj` |
 
 Generic guardrails are always included. Python projects receive both `python-clean-code` and `rust-style-python`.
 
@@ -154,7 +154,7 @@ Do not install blindly. On project entry:
 
 ## 3. Autonomous Closed-Loop Workflows for Agents
 
-### Workflow A: Pre-Completion Verification Loop
+### Workflow A: Pre-Completion Quality Gate Loop
 Before ending a coding iteration:
 1. Run `karakuri audit .`.
 2. If violations are reported (exit code 1):
@@ -163,12 +163,13 @@ Before ending a coding iteration:
    - Fix all clippy warnings.
 3. Re-run `karakuri audit .` until terminal output proves:
    `✔ All clean-code rules and documentation standards satisfied!`.
+4. This audit is a static quality gate only; it never replaces running the real app/binary/UI per `systematic-code-verification`.
 
-### Workflow B: Mandatory Semantic Index Update Loop
-At the end of any iteration touching source code:
-1. Run `karakuri digest .`.
-2. Verify that `CODEBASE.md` is updated with new modules and signatures.
-3. Commit `CODEBASE.md` alongside code changes in the same atomic commit.
+### Workflow B: Mandatory Doc & Semantic Index Update Loop
+At the end of any iteration touching source code, CLI commands, features, or workflows:
+1. Run `karakuri digest .` to update `CODEBASE.md` with new modules and signatures.
+2. Update `README.md` and any affected `.md` files (`SKILL.md`, `DESIGN.md`) to reflect user-facing changes.
+3. Commit `CODEBASE.md` and updated `.md` files alongside code changes in the same atomic commit.
 
 ### Workflow C: Project Entry Bootstrap
 On first entering a repository, follow the **Agent Validation Loop** in §2.5:
