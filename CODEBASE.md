@@ -57,13 +57,13 @@ Interactive TUI / CLI Entry (src/main.rs)
   pub async fn run_tui(videos: Vec<PathBuf>, entries: Vec<UnifiedAnimeEntry>) -> Result<()>
   ```
 
-### `src/tui/app.rs` (Role: tui/state, Lines: 360)
-- **Responsibility**: Central state machine tracking current step (`SelectVideo`, `SearchAnime`, `SelectSubtitle`, `Syncing`, `Completed`), query filters, `hide_subtitled_videos` (`[Tab]` toggle), selection indices, loading indicators, and keyboard events.
+### `src/tui/app.rs` (Role: tui/state, Lines: 367)
+- **Responsibility**: Central state machine tracking current step (`SelectVideo`, `SearchAnime`, `SelectSubtitle`, `Syncing`, `Completed`), query filters, `hide_subtitled_videos` (`[Tab]` toggle), selection indices, per-list `ListState` scroll offsets, loading indicators, and keyboard events.
 - **Types & Enums**:
   ```rust
   pub enum AppStep { SelectVideo, SearchAnime, SelectSubtitle, Syncing, Completed }
   pub enum AppAction { FetchSubtitles(UnifiedAnimeEntry, PathBuf), DownloadAndSync(SubtitleSearchResult, PathBuf), PlayMpv(PathBuf, PathBuf) }
-  pub struct App { ..., pub video_has_subtitles: Vec<bool>, pub hide_subtitled_videos: bool }
+  pub struct App { ..., pub video_has_subtitles: Vec<bool>, pub hide_subtitled_videos: bool, pub video_list_state: ListState, pub anime_list_state: ListState, pub subtitle_list_state: ListState }
   ```
 
 ### `src/tui/theme.rs` (Role: tui/theme, Lines: 48)
@@ -73,14 +73,17 @@ Interactive TUI / CLI Entry (src/main.rs)
 - **Responsibility**: High-level layout frame orchestrator: 3-row layout (top stepper header, active step view/modal, bottom hotkey bar with `[Tab] Hide Subbed` state).
 - **Public Functions & Signatures**:
   ```rust
-  pub fn render(frame: &mut Frame<'_>, app: &App)
+  pub fn render(frame: &mut Frame<'_>, app: &mut App)
   ```
 
-### `src/tui/views.rs` (Role: tui/views, Lines: 363)
-- **Responsibility**: Split two-column card rendering:
+### `src/tui/views.rs` (Role: tui/views, Lines: 384)
+- **Responsibility**: Split two-column card rendering with stateful list widgets that scroll to keep the selected row visible:
   - Video selector: live filename filter, `[Tab]` hide-subtitled toggle, `[SUB]` badge, natural sorted list, parsed metadata & subtitle status inspector.
   - Anime database search: live fuzzy query input, candidate entries, multi-lingual name breakdown, provider availability tags.
   - Subtitle release browser: tagged releases (`[ja] [Jimaku.cc] / [Kitsunekko]`), format details, release title.
+
+### `src/tui/views/tests.rs` (Role: tui/test, Lines: 43)
+- **Responsibility**: Verifies subtitle release list scrolling follows the selected item beyond the visible viewport.
 
 ### `src/tui/dialogs.rs` (Role: tui/dialogs, Lines: 108)
 - **Responsibility**: Centered modal popups for active audio synchronization (spinning braille indicator) and completion summary card with playback trigger (`[p]` launch in mpv).
@@ -148,6 +151,11 @@ cargo fmt --check
 ```
 
 ## 6. Recent Iteration Changes
+- **2026-12-23 (v0.2.2 - TUI List Scrolling Fix)**:
+  - Added persistent `ListState` fields for video, anime, and subtitle pickers in `src/tui/app.rs`.
+  - Switched all three list views in `src/tui/views.rs` from stateless `render_widget` to `render_stateful_widget` so Ratatui scrolls to keep the selected row visible.
+  - Updated render pipeline (`src/tui/render.rs`, `src/tui.rs`) to pass mutable app state into rendering.
+  - Added subtitle list scroll regression test in `src/tui/views/tests.rs`.
 - **2026-12-18 (v0.2.1 - BD/BDRip Priority Sorting & Subtitled Video Filter)**:
   - Added stable BD/BDRip/Blu-ray subtitle priority sorting on top of provider ordering (`src/provider/filter.rs`).
   - Added sidecar subtitle detection (`src/scanner/subtitles.rs`) and `[Tab]` toggle in video picker (`Hide Subbed: ON` by default) with `[SUB]` badge and status line (`src/tui/app.rs`, `src/tui/views.rs`, `src/tui/render.rs`).

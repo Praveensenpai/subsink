@@ -9,7 +9,7 @@ use ratatui::{
 use super::app::App;
 use super::theme::*;
 
-pub fn render_select_video(frame: &mut Frame<'_>, area: Rect, app: &App) {
+pub fn render_select_video(frame: &mut Frame<'_>, area: Rect, app: &mut App) {
     let chunks = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([Constraint::Percentage(60), Constraint::Percentage(40)])
@@ -21,7 +21,7 @@ pub fn render_select_video(frame: &mut Frame<'_>, area: Rect, app: &App) {
     frame.render_widget(details, chunks[1]);
 }
 
-fn render_video_picker(frame: &mut Frame<'_>, area: Rect, app: &App) {
+fn render_video_picker(frame: &mut Frame<'_>, area: Rect, app: &mut App) {
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([Constraint::Length(3), Constraint::Min(5)])
@@ -41,7 +41,13 @@ fn render_video_picker(frame: &mut Frame<'_>, area: Rect, app: &App) {
 
     let title = video_list_title(app);
     let list = List::new(items).block(default_block(&title));
-    frame.render_widget(list, chunks[1]);
+    let selected = if app.filtered_video_indices.is_empty() {
+        None
+    } else {
+        Some(app.selected_video_idx)
+    };
+    app.video_list_state.select(selected);
+    frame.render_stateful_widget(list, chunks[1], &mut app.video_list_state);
 }
 
 fn build_video_list_item(app: &App, display_idx: usize, real_idx: usize) -> ListItem<'static> {
@@ -140,7 +146,7 @@ fn build_video_info(app: &App) -> Vec<Line<'static>> {
     ]
 }
 
-pub fn render_search_anime(frame: &mut Frame<'_>, area: Rect, app: &App) {
+pub fn render_search_anime(frame: &mut Frame<'_>, area: Rect, app: &mut App) {
     let chunks = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([Constraint::Percentage(60), Constraint::Percentage(40)])
@@ -152,7 +158,7 @@ pub fn render_search_anime(frame: &mut Frame<'_>, area: Rect, app: &App) {
     frame.render_widget(details, chunks[1]);
 }
 
-fn render_anime_picker(frame: &mut Frame<'_>, area: Rect, app: &App) {
+fn render_anime_picker(frame: &mut Frame<'_>, area: Rect, app: &mut App) {
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([Constraint::Length(3), Constraint::Min(5)])
@@ -182,7 +188,13 @@ fn render_anime_picker(frame: &mut Frame<'_>, area: Rect, app: &App) {
 
     let title = format!("Database Matches ({})", app.filtered_anime_indices.len());
     let list = List::new(items).block(default_block(&title));
-    frame.render_widget(list, chunks[1]);
+    let selected = if app.filtered_anime_indices.is_empty() {
+        None
+    } else {
+        Some(app.selected_anime_idx)
+    };
+    app.anime_list_state.select(selected);
+    frame.render_stateful_widget(list, chunks[1], &mut app.anime_list_state);
 }
 
 fn build_anime_info(app: &App) -> Vec<Line<'static>> {
@@ -251,7 +263,7 @@ fn build_provider_badges(entry: &crate::provider::UnifiedAnimeEntry) -> Vec<Span
     badges
 }
 
-pub fn render_select_subtitle(frame: &mut Frame<'_>, area: Rect, app: &App) {
+pub fn render_select_subtitle(frame: &mut Frame<'_>, area: Rect, app: &mut App) {
     let chunks = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([Constraint::Percentage(60), Constraint::Percentage(40)])
@@ -279,7 +291,7 @@ fn truncate_title(s: &str, max_chars: usize) -> String {
     }
 }
 
-fn render_subtitle_picker(frame: &mut Frame<'_>, area: Rect, app: &App) {
+fn render_subtitle_picker(frame: &mut Frame<'_>, area: Rect, app: &mut App) {
     // prefix(3) + "[XX] "(6) + "[Provider] "(~14) + 2 borders = ~25 overhead
     let avail_title_width = (area.width as usize).saturating_sub(25);
 
@@ -319,7 +331,13 @@ fn render_subtitle_picker(frame: &mut Frame<'_>, area: Rect, app: &App) {
 
     let title = format!("Available Subtitle Releases ({})", app.subtitles.len());
     let list = List::new(items).block(active_block(&title));
-    frame.render_widget(list, area);
+    let selected = if app.subtitles.is_empty() {
+        None
+    } else {
+        Some(app.selected_sub_idx)
+    };
+    app.subtitle_list_state.select(selected);
+    frame.render_stateful_widget(list, area, &mut app.subtitle_list_state);
 }
 
 fn build_subtitle_info(app: &App) -> Vec<Line<'static>> {
@@ -361,3 +379,6 @@ fn build_subtitle_info(app: &App) -> Vec<Line<'static>> {
         ]),
     ]
 }
+
+#[cfg(test)]
+mod tests;

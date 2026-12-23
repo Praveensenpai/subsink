@@ -58,7 +58,7 @@ pub async fn run_tui(videos: Vec<PathBuf>, entries: Vec<UnifiedAnimeEntry>) -> R
     let syncer = SubtitleSyncer::new();
 
     while !app.should_quit {
-        terminal.draw(|f| render::render(f, &app))?;
+        terminal.draw(|f| render::render(f, &mut app))?;
         if event::poll(Duration::from_millis(60))? {
             if let Event::Key(key) = event::read()? {
                 if let Some(action) = app.handle_key(key) {

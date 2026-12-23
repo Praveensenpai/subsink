@@ -11,7 +11,7 @@ use super::dialogs::{render_completed, render_syncing};
 use super::theme::*;
 use super::views::{render_search_anime, render_select_subtitle, render_select_video};
 
-pub fn render(frame: &mut Frame<'_>, app: &App) {
+pub fn render(frame: &mut Frame<'_>, app: &mut App) {
     let main_layout = Layout::default()
         .direction(Direction::Vertical)
         .constraints([

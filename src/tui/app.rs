@@ -1,5 +1,6 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use fuzzy_matcher::skim::SkimMatcherV2;
+use ratatui::widgets::ListState;
 use std::path::PathBuf;
 
 use crate::provider::{SubtitleSearchResult, UnifiedAnimeEntry};
@@ -27,14 +28,17 @@ pub struct App {
     pub video_filter: String,
     pub filtered_video_indices: Vec<usize>,
     pub selected_video_idx: usize,
+    pub video_list_state: ListState,
     pub selected_video: Option<PathBuf>,
     pub anime_entries: Vec<UnifiedAnimeEntry>,
     pub anime_query: String,
     pub filtered_anime_indices: Vec<usize>,
     pub selected_anime_idx: usize,
+    pub anime_list_state: ListState,
     pub selected_anime: Option<UnifiedAnimeEntry>,
     pub subtitles: Vec<SubtitleSearchResult>,
     pub selected_sub_idx: usize,
+    pub subtitle_list_state: ListState,
     pub selected_sub: Option<SubtitleSearchResult>,
     pub status_message: String,
     pub is_loading: bool,
@@ -56,14 +60,17 @@ impl App {
             video_filter: String::new(),
             filtered_video_indices: (0..video_count).collect(),
             selected_video_idx: 0,
+            video_list_state: ListState::default(),
             selected_video: None,
             anime_entries: entries,
             anime_query: String::new(),
             filtered_anime_indices: Vec::new(),
             selected_anime_idx: 0,
+            anime_list_state: ListState::default(),
             selected_anime: None,
             subtitles: Vec::new(),
             selected_sub_idx: 0,
+            subtitle_list_state: ListState::default(),
             selected_sub: None,
             status_message: "Ready".to_string(),
             is_loading: false,
