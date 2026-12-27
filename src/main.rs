@@ -15,11 +15,21 @@ use provider::{SubtitleProvider, SubtitleSearchResult, UnifiedAnimeEntry};
 use syncer::SubtitleSyncer;
 
 #[tokio::main]
+mod self_update;
+
+#[tokio::main]
 async fn main() -> Result<()> {
     let args: Vec<String> = env::args().skip(1).collect();
-    match parse_cli_args(&args)? {
+    if args.first().is_some_and(|a| a == "update") {
+        let yes = args.iter().skip(1).any(|a| a == "-y" || a == "--yes");
+        self_update::run_update_cli(yes).map_err(|e| anyhow::anyhow!(e))?;
+        return Ok(());
+    }
+    let update_rx = self_update::spawn_background_check();
+    let res = match parse_cli_args(&args)? {
         CliAction::Help => {
             print_help();
+            println!("  update [-y|--yes]         Check for and install updates");
             Ok(())
         }
         CliAction::Version => {
@@ -28,7 +38,9 @@ async fn main() -> Result<()> {
         }
         CliAction::Cli => run_cli_app().await,
         CliAction::Tui => run_tui_app().await,
-    }
+    };
+    self_update::report_if_ready(update_rx);
+    res
 }
 
 async fn run_tui_app() -> Result<()> {
