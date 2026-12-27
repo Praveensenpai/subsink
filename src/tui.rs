@@ -59,14 +59,15 @@ pub async fn run_tui(videos: Vec<PathBuf>, entries: Vec<UnifiedAnimeEntry>) -> R
 
     while !app.should_quit {
         terminal.draw(|f| render::render(f, &mut app))?;
-        if event::poll(Duration::from_millis(60))? {
-            if let Event::Key(key) = event::read()? {
-                if let Some(action) = app.handle_key(key) {
-                    dispatch_action(&mut terminal, &mut app, &provider, &syncer, action).await?;
-                }
-            }
-        } else {
+        if !event::poll(Duration::from_millis(60))? {
             app.spinner_tick = app.spinner_tick.wrapping_add(1);
+            continue;
+        }
+        let Event::Key(key) = event::read()? else {
+            continue;
+        };
+        if let Some(action) = app.handle_key(key) {
+            dispatch_action(&mut terminal, &mut app, &provider, &syncer, action).await?;
         }
     }
 
@@ -166,23 +167,20 @@ async fn handle_download_and_sync<B: ratatui::backend::Backend>(
 
 fn finish_sync(app: &mut App, sync_res: Result<crate::syncer::SyncResult>, final_path: PathBuf) {
     match sync_res {
-        Ok(res) => {
-            let text = match res {
-                crate::syncer::SyncResult::Success(shift) => {
-                    format!("Aligned successfully ({})", shift)
-                }
-                crate::syncer::SyncResult::WarningLargeShift(shift) => {
-                    format!("Warning: Large shift applied ({})", shift)
-                }
-                crate::syncer::SyncResult::DirectCopy => {
-                    "Direct copy (no offset adjustment)".to_string()
-                }
-            };
-            app.sync_result_text = text;
+        Ok(crate::syncer::SyncResult::Success(shift)) => {
+            app.sync_result_text = format!("Aligned successfully ({shift})");
+            app.output_path = Some(final_path);
+        }
+        Ok(crate::syncer::SyncResult::WarningLargeShift(shift)) => {
+            app.sync_result_text = format!("Warning: Large shift applied ({shift})");
+            app.output_path = Some(final_path);
+        }
+        Ok(crate::syncer::SyncResult::DirectCopy) => {
+            app.sync_result_text = "Direct copy (no offset adjustment)".to_string();
             app.output_path = Some(final_path);
         }
         Err(e) => {
-            app.sync_result_text = format!("Sync error: {}", e);
+            app.sync_result_text = format!("Sync error: {e}");
         }
     }
     app.is_loading = false;

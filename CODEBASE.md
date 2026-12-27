@@ -1,175 +1,247 @@
 # CODEBASE.md: subsink Semantic Digest
 
-> **Notice**: This file is an AI-optimized semantic index. Do not write narrative prose. Keep token density high.
+> **Notice**: AI-optimized semantic index. Do not write narrative prose. Keep token density high.
 
 ## 1. System Topology & Data Flow
 ```text
-Interactive TUI / CLI Entry (src/main.rs)
-  │
-  ├──> TUI Engine (src/tui.rs)
-  │      ├──> TerminalGuard & Crossterm alternate screen / raw mode
-  │      ├──> App State & Action Dispatcher (src/tui/app.rs)
-  │      ├──> Layout & Frame Orchestrator (src/tui/render.rs)
-  │      ├──> Views: Video / Anime / Subtitle cards (src/tui/views.rs)
-  │      ├──> Dialogs: Syncing spinner & completion popup (src/tui/dialogs.rs)
-  │      └──> Theme Tokens & Badges (src/tui/theme.rs)
-  │
-  ├──> Scanner (src/scanner.rs) ──> WalkDir ~/Videos & CWD (depth 8) ──> Deduplicated Raw Videos
-  │      └──> Sidecar Sub Detector (src/scanner/subtitles.rs) ──> Matches .srt/.ass/.ssa/.vtt/.sub
-  ├──> Parser (src/parser.rs) ──> AnimeMetadata { title, episode }
-  ├──> Search (src/search.rs) ──> Live Fuzzy Match & Skim Scorer ──> UnifiedAnimeEntry
-  ├──> Provider (src/provider.rs)
-  │      ├──> Filter & BD/BDRip Sorter (src/provider/filter.rs)
-  │      ├──> JimakuProvider (src/provider/jimaku.rs) ──> Jimaku.cc Scraper / Local Cache
-  │      └──> KitsunekkoProvider (src/provider/kitsunekko.rs) ──> Kitsunekko Scraper / Local Cache
-  ├──> Syncer (src/syncer.rs) ──> ALASS Audio Voice Alignment / Manual Shift
-  └──> Legacy CLI UI (src/ui.rs) ──> Inquire Prompts, Spinners & Render Config (`--cli`)
+Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
 ```
 
 ## 2. Global Constraints & Architecture Patterns
-- **Primary Language & Edition**: Rust 2021 edition (1.80+)
-- **Architectural Paradigm**: Full-screen Ratatui (0.29) TUI with Crossterm (0.28) raw mode, fallback legacy CLI (`--cli`), and role-based domain separation (`scanner`, `parser`, `search`, `provider`, `syncer`, `tui`).
-- **Hard Constraints**: <400 lines/file (<300 soft), <60 lines/fn, zero production `unwrap()`/`expect()`, 0 warnings (`cargo clippy -- -D warnings`).
-- **Target Distribution**: Linux `x86_64` standalone binary (`subsink-linux-x86_64.tar.gz`) via GitHub Releases and local binary install (`~/.local/bin/subsink`).
+- **Primary Language**: Rust 2021 edition
+- **Architectural Paradigm**: Role-based (domain/, infra/, api/cli/, tui/)
+- **Hard Constraints**: <400 lines/file, <60 lines/fn, zero production unwrap(), 0 warnings.
+- **Target Distribution**: Linux x86_64 standalone binary
 
 ## 3. Module & Interface Skeleton
 
-### `src/main.rs` (Role: cli/orchestrator, Lines: 282)
-- **Responsibility**: Coordinates TUI default entrypoint (`run_tui_app`) with legacy line-prompt CLI mode (`--cli`), help/version flag dispatching.
-- **Imports**: `crate::parser`, `crate::provider`, `crate::scanner`, `crate::search`, `crate::syncer`, `crate::tui`, `crate::ui`, `inquire::{Select, Text}`, `anyhow::*`
+### `src/main.rs` (Role: general, Lines: 282)
+- **Responsibility**: Core general logic in src/main.rs
+- **Imports**: use anyhow :: { bail , Result } , use inquire :: { Select , Text } , use std :: env , use std :: path :: { Path , PathBuf } , use provider :: { SubtitleProvider , SubtitleSearchResult , UnifiedAnimeEntry } , use syncer :: SubtitleSyncer 
+
+### `src/parser.rs` (Role: general, Lines: 287)
+- **Responsibility**: Core general logic in src/parser.rs
+- **Imports**: use regex :: Regex , use std :: path :: Path , use std :: sync :: LazyLock 
 - **Types & Enums**:
   ```rust
-  enum CliAction { Tui, Cli, Help, Version }
+  pub struct AnimeMetadata
   ```
 - **Public Functions & Signatures**:
   ```rust
-  async fn main() -> Result<()>
-  fn parse_cli_args(args: &[String]) -> Result<CliAction>
-  fn print_help()
+  fn parse_anime_filename (file_path : & Path) -> AnimeMetadata
   ```
-- **Consumers**: Process entrypoint (`bin "subsink"`).
 
-### `src/tui.rs` (Role: tui/entry, Lines: 209)
-- **Responsibility**: Manages terminal lifecycle via RAII `TerminalGuard`, raw mode, panic hooks, frame draw loop (60ms event polling), and async action dispatching.
+### `src/provider/filter.rs` (Role: general, Lines: 159)
+- **Responsibility**: Core general logic in src/provider/filter.rs
+- **Imports**: use regex :: Regex , use std :: sync :: LazyLock , use super :: SubtitleSearchResult 
 - **Public Functions & Signatures**:
   ```rust
-  pub struct TerminalGuard;
-  pub async fn run_tui(videos: Vec<PathBuf>, entries: Vec<UnifiedAnimeEntry>) -> Result<()>
+  fn is_bd_release (title : & str) -> bool
+  fn filter_and_sort_subtitles (files : Vec < SubtitleSearchResult > , target_ep : Option < & str > , is_special : bool ,) -> Vec < SubtitleSearchResult >
   ```
 
-### `src/tui/app.rs` (Role: tui/state, Lines: 367)
-- **Responsibility**: Central state machine tracking current step (`SelectVideo`, `SearchAnime`, `SelectSubtitle`, `Syncing`, `Completed`), query filters, `hide_subtitled_videos` (`[Tab]` toggle), selection indices, per-list `ListState` scroll offsets, loading indicators, and keyboard events.
+### `src/provider/jimaku.rs` (Role: general, Lines: 176)
+- **Responsibility**: Core general logic in src/provider/jimaku.rs
+- **Imports**: use anyhow :: Result , use regex :: Regex , use serde :: { Deserialize , Serialize } , use std :: fs :: File , use std :: path :: PathBuf , use std :: sync :: LazyLock , use super :: { read_cached_json , SubtitleSearchResult , CACHE_TTL_30_DAYS } 
 - **Types & Enums**:
   ```rust
-  pub enum AppStep { SelectVideo, SearchAnime, SelectSubtitle, Syncing, Completed }
-  pub enum AppAction { FetchSubtitles(UnifiedAnimeEntry, PathBuf), DownloadAndSync(SubtitleSearchResult, PathBuf), PlayMpv(PathBuf, PathBuf) }
-  pub struct App { ..., pub video_has_subtitles: Vec<bool>, pub hide_subtitled_videos: bool, pub video_list_state: ListState, pub anime_list_state: ListState, pub subtitle_list_state: ListState }
+  pub struct CachedJimakuEntry
+  pub struct JimakuProvider
   ```
-
-### `src/tui/theme.rs` (Role: tui/theme, Lines: 48)
-- **Responsibility**: Centralized color tokens (accent cyan, success green, magenta Jimaku badge, yellow Kitsunekko badge), rounded border block constructors, and highlighted list styles.
-
-### `src/tui/render.rs` (Role: tui/render, Lines: 118)
-- **Responsibility**: High-level layout frame orchestrator: 3-row layout (top stepper header, active step view/modal, bottom hotkey bar with `[Tab] Hide Subbed` state).
 - **Public Functions & Signatures**:
   ```rust
-  pub fn render(frame: &mut Frame<'_>, app: &mut App)
+  fn new (client : reqwest :: Client , cache_dir : PathBuf) -> Self
+  async fn ensure_index (& self) -> Result < Vec < CachedJimakuEntry > >
+  async fn fetch_files (& self , id : u64 , anime_name : & str ,) -> Result < Vec < SubtitleSearchResult > >
   ```
 
-### `src/tui/views.rs` (Role: tui/views, Lines: 384)
-- **Responsibility**: Split two-column card rendering with stateful list widgets that scroll to keep the selected row visible:
-  - Video selector: live filename filter, `[Tab]` hide-subtitled toggle, `[SUB]` badge, natural sorted list, parsed metadata & subtitle status inspector.
-  - Anime database search: live fuzzy query input, candidate entries, multi-lingual name breakdown, provider availability tags.
-  - Subtitle release browser: tagged releases (`[ja] [Jimaku.cc] / [Kitsunekko]`), format details, release title.
-
-### `src/tui/views/tests.rs` (Role: tui/test, Lines: 43)
-- **Responsibility**: Verifies subtitle release list scrolling follows the selected item beyond the visible viewport.
-
-### `src/tui/dialogs.rs` (Role: tui/dialogs, Lines: 108)
-- **Responsibility**: Centered modal popups for active audio synchronization (spinning braille indicator) and completion summary card with playback trigger (`[p]` launch in mpv).
-
-### `src/search.rs` (Role: domain/search, Lines: 196)
-- **Responsibility**: Real-time fuzzy anime title search, multi-token matching, case-insensitive scoring (`SkimMatcherV2`), and fallback ranking across Romaji, English, and Japanese names.
-
-### `src/scanner.rs` (Role: infra/io, Lines: 352)
-- **Responsibility**: Recursively scans `~/Videos` and current working directory up to depth 8 for anime video files, deduplicates canonical paths, formats relative display paths, prioritizes files in CWD, and sorts episode numbers naturally.
-- **Submodules**: `pub mod subtitles;`
-
-### `src/scanner/subtitles.rs` (Role: infra/io/subtitles, Lines: 105)
-- **Responsibility**: Detects existing sidecar subtitle files (`.srt`, `.ass`, `.ssa`, `.vtt`, `.sub`) matching a video stem or `<stem>.<tag>.<ext>` while caching per-directory reads.
+### `src/provider/kitsunekko.rs` (Role: general, Lines: 176)
+- **Responsibility**: Core general logic in src/provider/kitsunekko.rs
+- **Imports**: use anyhow :: Result , use regex :: Regex , use serde :: { Deserialize , Serialize } , use std :: fs :: File , use std :: path :: PathBuf , use std :: sync :: LazyLock , use super :: { read_cached_json , SubtitleSearchResult , CACHE_TTL_30_DAYS } 
+- **Types & Enums**:
+  ```rust
+  pub struct CachedKitsunekkoEntry
+  pub struct KitsunekkoProvider
+  ```
 - **Public Functions & Signatures**:
   ```rust
-  pub fn detect_videos_with_subtitles(videos: &[PathBuf]) -> Vec<bool>
+  fn new (client : reqwest :: Client , cache_dir : PathBuf) -> Self
+  async fn ensure_index (& self) -> Result < Vec < CachedKitsunekkoEntry > >
+  async fn fetch_files (& self , slug : & str , anime_name : & str ,) -> Result < Vec < SubtitleSearchResult > >
   ```
 
-### `src/parser.rs` (Role: domain/logic, Lines: 287)
-- **Responsibility**: Extraction of anime title, season (`Option<u32>`), and episode (`Option<String>`) across scene formats (`S02E01`), standard end-of-stem numbers, end markers (`END`/`FINAL`), bracketed rips, specials with subtitles, and parent directory hierarchy fallback.
-
-### `src/provider.rs` (Role: infra/api, Lines: 353)
-- **Responsibility**: Coordinates multi-source subtitle retrieval across Jimaku.cc and Kitsunekko, maintains unified 30-day cache, resolves cross-provider titles via normalized alphanumeric hashing, and extracts subtitle files (.srt, .ass, .zip).
-- **Submodules**: `pub mod filter; pub mod jimaku; pub mod kitsunekko;`
-
-### `src/provider/filter.rs` (Role: domain/filter, Lines: 159)
-- **Responsibility**: Filters subtitle candidates for target episode/specials and stably sorts BD/BDRip/Blu-ray releases before non-BD releases while preserving provider ordering.
+### `src/provider.rs` (Role: general, Lines: 353)
+- **Responsibility**: Core general logic in src/provider.rs
+- **Imports**: use anyhow :: { anyhow , Result } , use serde :: { Deserialize , Serialize } , use std :: collections :: HashMap , use std :: fmt , use std :: fs :: File , use std :: io :: Write , use std :: path :: { Path , PathBuf } , use std :: time :: { Duration , SystemTime } , use zip :: ZipArchive 
+- **Types & Enums**:
+  ```rust
+  pub struct SubtitleSearchResult
+  pub struct UnifiedAnimeEntry
+  pub struct SubtitleProvider
+  ```
 - **Public Functions & Signatures**:
   ```rust
-  pub fn is_bd_release(title: &str) -> bool
-  pub fn filter_and_sort_subtitles(files: Vec<SubtitleSearchResult>, target_ep: Option<&str>, is_special: bool) -> Vec<SubtitleSearchResult>
+  fn normalize_title (s : & str) -> String
+  fn new () -> Self
+  async fn ensure_cache (& self) -> Result < Vec < UnifiedAnimeEntry > >
+  async fn fetch_entry_files (& self , entry : & UnifiedAnimeEntry , target_ep : Option < & str > , is_special : bool ,) -> Result < Vec < SubtitleSearchResult > >
+  fn filter_subtitles (files : Vec < SubtitleSearchResult > , target_ep : Option < & str > , is_special : bool ,) -> Vec < SubtitleSearchResult >
+  async fn download_subtitle (& self , result : & SubtitleSearchResult , dest_dir : & Path ,) -> Result < PathBuf >
   ```
 
-### `src/provider/jimaku.rs` (Role: infra/api/jimaku, Lines: 178)
-- **Responsibility**: Jimaku.cc index caching (`jimaku_index.json`), HTML parsing, and per-entry file scraping (`entry_{id}_files.json`).
+### `src/scanner/subtitles.rs` (Role: general, Lines: 105)
+- **Responsibility**: Core general logic in src/scanner/subtitles.rs
+- **Imports**: use std :: collections :: { HashMap , HashSet } , use std :: path :: { Path , PathBuf } 
+- **Public Functions & Signatures**:
+  ```rust
+  fn is_subtitle_extension (ext : & str) -> bool
+  fn detect_videos_with_subtitles (videos : & [PathBuf]) -> Vec < bool >
+  ```
 
-### `src/provider/kitsunekko.rs` (Role: infra/api/kitsunekko, Lines: 194)
-- **Responsibility**: Kitsunekko directory list caching (`kitsunekko_index.json`), URL-encoded path parsing, and folder file scraping (`kitsunekko_{slug}_files.json`).
+### `src/scanner.rs` (Role: general, Lines: 353)
+- **Responsibility**: Core general logic in src/scanner.rs
+- **Imports**: pub use subtitles :: detect_videos_with_subtitles , use anyhow :: Result , use inquire :: { Select , Text } , use std :: cmp :: Ordering , use std :: collections :: HashSet , use std :: path :: { Path , PathBuf } , use walkdir :: WalkDir 
+- **Public Functions & Signatures**:
+  ```rust
+  fn is_video_extension (ext : & str) -> bool
+  fn is_video_file (path : & Path) -> bool
+  fn scan_video_files (base_dir : & Path , max_depth : usize) -> Vec < PathBuf >
+  fn format_video_display (path : & Path , videos_dir : & Path , cwd : & Path , cwd_is_home : bool ,) -> String
+  fn discover_video_files (videos_dir : & Path , cwd : & Path , home_dir : Option < & Path > ,) -> Vec < PathBuf >
+  fn sort_video_files (files : & mut [PathBuf] , cwd : & Path , cwd_is_home : bool)
+  fn select_video_file () -> Result < PathBuf >
+  fn natural_path_cmp (left : & Path , right : & Path) -> Ordering
+  fn natural_cmp (left : & str , right : & str) -> Ordering
+  ```
 
-### `src/syncer.rs` (Role: domain/infra, Lines: 329)
-- **Responsibility**: Integrates with ALASS audio synchronization tool or executes manual millisecond subtitle offset shifting for SRT and ASS subtitle formats.
+### `src/search.rs` (Role: general, Lines: 196)
+- **Responsibility**: Core general logic in src/search.rs
+- **Imports**: use anyhow :: Result , use fuzzy_matcher :: skim :: SkimMatcherV2 , use fuzzy_matcher :: FuzzyMatcher , use inquire :: Select , use crate :: provider :: UnifiedAnimeEntry 
+- **Public Functions & Signatures**:
+  ```rust
+  fn score_entry (matcher : & SkimMatcherV2 , entry : & UnifiedAnimeEntry , query : & str) -> Option < i64 >
+  fn fuzzy_filter_entries (entries : & [UnifiedAnimeEntry] , query : & str) -> Vec < UnifiedAnimeEntry >
+  fn select_anime_entry (entries : Vec < UnifiedAnimeEntry > , default_query : & str ,) -> Result < Option < UnifiedAnimeEntry > >
+  ```
 
-### `src/ui.rs` (Role: cli/presentation, Lines: 78)
-- **Responsibility**: Custom console themes, banners, step indicators, render configurations, and progress spinners for `--cli` mode.
+### `src/syncer.rs` (Role: general, Lines: 329)
+- **Responsibility**: Core general logic in src/syncer.rs
+- **Imports**: use anyhow :: { anyhow , Context , Result } , use std :: path :: { Path , PathBuf } , use std :: process :: { Command , Stdio } 
+- **Types & Enums**:
+  ```rust
+  pub enum SyncResult
+  pub struct SubtitleSyncer
+  ```
+- **Public Functions & Signatures**:
+  ```rust
+  fn new () -> Self
+  fn sync_subtitle (& self , video_path : & Path , raw_sub_path : & Path , output_sub_path : & Path ,) -> Result < SyncResult >
+  fn parse_alass_shift (output : & str) -> String
+  fn evaluate_alass_output (output : & str) -> SyncResult
+  fn parse_alass_offset_seconds (output : & str) -> Option < f64 >
+  fn parse_offset_string (input : & str) -> Result < i64 >
+  fn apply_manual_offset (input_path : & Path , output_path : & Path , offset_ms : i64) -> Result < () >
+  fn shift_subtitle_text (content : & str , offset_ms : i64) -> String
+  ```
+
+### `src/tui/app.rs` (Role: tui, Lines: 362)
+- **Responsibility**: Core tui logic in src/tui/app.rs
+- **Imports**: use crossterm :: event :: { KeyCode , KeyEvent , KeyModifiers } , use fuzzy_matcher :: skim :: SkimMatcherV2 , use ratatui :: widgets :: ListState , use std :: path :: PathBuf , use crate :: provider :: { SubtitleSearchResult , UnifiedAnimeEntry } 
+- **Types & Enums**:
+  ```rust
+  pub enum AppStep
+  pub enum AppAction
+  pub struct App
+  ```
+- **Public Functions & Signatures**:
+  ```rust
+  fn new (videos : Vec < PathBuf > , entries : Vec < UnifiedAnimeEntry >) -> Self
+  fn filter_videos (& mut self)
+  fn toggle_hide_subtitled (& mut self)
+  fn filter_animes (& mut self)
+  fn handle_key (& mut self , key : KeyEvent) -> Option < AppAction >
+  ```
+
+### `src/tui/dialogs.rs` (Role: tui, Lines: 108)
+- **Responsibility**: Core tui logic in src/tui/dialogs.rs
+- **Imports**: use ratatui :: { layout :: { Constraint , Direction , Layout , Rect } , style :: { Modifier , Style } , text :: { Line , Span } , widgets :: { Clear , Paragraph } , Frame , } , use super :: app :: App , use super :: theme :: * 
+- **Public Functions & Signatures**:
+  ```rust
+  fn render_syncing (frame : & mut Frame < '_ > , area : Rect , app : & App)
+  fn render_completed (frame : & mut Frame < '_ > , area : Rect , app : & App)
+  fn centered_rect (percent_x : u16 , percent_y : u16 , r : Rect) -> Rect
+  ```
+
+### `src/tui/render.rs` (Role: tui, Lines: 118)
+- **Responsibility**: Core tui logic in src/tui/render.rs
+- **Imports**: use ratatui :: { layout :: { Constraint , Direction , Layout , Rect } , style :: { Modifier , Style } , text :: { Line , Span } , widgets :: { Block , Borders , Paragraph } , Frame , } , use super :: app :: { App , AppStep } , use super :: dialogs :: { render_completed , render_syncing } , use super :: theme :: * , use super :: views :: { render_search_anime , render_select_subtitle , render_select_video } 
+- **Public Functions & Signatures**:
+  ```rust
+  fn render (frame : & mut Frame < '_ > , app : & mut App)
+  ```
+
+### `src/tui/theme.rs` (Role: tui, Lines: 48)
+- **Responsibility**: Core tui logic in src/tui/theme.rs
+- **Imports**: use ratatui :: style :: { Color , Modifier , Style } , use ratatui :: widgets :: { Block , BorderType , Borders } 
+- **Public Functions & Signatures**:
+  ```rust
+  fn default_block (title : & str) -> Block < 'static >
+  fn active_block (title : & str) -> Block < 'static >
+  fn style_selected () -> Style
+  fn style_normal () -> Style
+  ```
+
+### `src/tui/views/tests.rs` (Role: tui, Lines: 43)
+- **Responsibility**: Core tui logic in src/tui/views/tests.rs
+- **Imports**: use crossterm :: event :: { KeyCode , KeyEvent , KeyModifiers } , use ratatui :: { backend :: TestBackend , Terminal } , use super :: render_select_subtitle , use crate :: provider :: SubtitleSearchResult , use crate :: tui :: app :: { App , AppStep } 
+
+### `src/tui/views.rs` (Role: tui, Lines: 384)
+- **Responsibility**: Core tui logic in src/tui/views.rs
+- **Imports**: use ratatui :: { layout :: { Constraint , Direction , Layout , Rect } , style :: { Color , Modifier , Style } , text :: { Line , Span } , widgets :: { List , ListItem , Paragraph , Wrap } , Frame , } , use super :: app :: App , use super :: theme :: * 
+- **Public Functions & Signatures**:
+  ```rust
+  fn render_select_video (frame : & mut Frame < '_ > , area : Rect , app : & mut App)
+  fn render_search_anime (frame : & mut Frame < '_ > , area : Rect , app : & mut App)
+  fn render_select_subtitle (frame : & mut Frame < '_ > , area : Rect , app : & mut App)
+  ```
+
+### `src/tui.rs` (Role: tui, Lines: 207)
+- **Responsibility**: Core tui logic in src/tui.rs
+- **Imports**: use anyhow :: Result , use crossterm :: event :: { self , Event } , use crossterm :: execute , use crossterm :: terminal :: { disable_raw_mode , enable_raw_mode , EnterAlternateScreen , LeaveAlternateScreen , } , use ratatui :: backend :: CrosstermBackend , use ratatui :: Terminal , use std :: io :: stdout , use std :: path :: { Path , PathBuf } , use std :: process :: Command , use std :: time :: Duration , use crate :: provider :: { SubtitleProvider , SubtitleSearchResult , UnifiedAnimeEntry } , use crate :: syncer :: SubtitleSyncer , use app :: { App , AppAction , AppStep } 
+- **Types & Enums**:
+  ```rust
+  pub struct TerminalGuard
+  ```
+- **Public Functions & Signatures**:
+  ```rust
+  fn new () -> Result < Self >
+  async fn run_tui (videos : Vec < PathBuf > , entries : Vec < UnifiedAnimeEntry >) -> Result < () >
+  ```
+
+### `src/ui.rs` (Role: tui, Lines: 78)
+- **Responsibility**: Core tui logic in src/ui.rs
+- **Imports**: use console :: style , use indicatif :: { ProgressBar , ProgressStyle } , use inquire :: ui :: { Attributes , Color , RenderConfig , StyleSheet , Styled } , use std :: time :: Duration 
+- **Public Functions & Signatures**:
+  ```rust
+  fn print_banner ()
+  fn custom_render_config () -> RenderConfig < 'static >
+  fn create_spinner (msg : & 'static str) -> ProgressBar
+  fn print_step (step : usize , total : usize , title : & str)
+  fn print_success (msg : & str)
+  fn print_info (msg : & str)
+  fn print_warning (msg : & str)
+  ```
 
 ## 4. Execution Lifecycle Trace
-1. **Startup**: `subsink` parses CLI flags. Launches interactive Ratatui TUI by default, or line-oriented inquirer wizard if `--cli` is passed.
-2. **Step 1 (Video Picker)**: Video files in CWD and `~/Videos` are displayed in left list with natural episode sorting; right panel shows parsed metadata, file size, detected episode. Live filter narrows list.
-3. **Step 2 (Database Search)**: Unified Jimaku & Kitsunekko anime index (~7,200 titles) with live fuzzy query input; right panel details Romaji, English, Japanese titles, and provider badges.
-4. **Step 3 (Subtitle Release Browser)**: Releases from Jimaku and Kitsunekko displayed with language badge and color-coded provider tag; right panel shows format and source download URL.
-5. **Step 4 (Download & Align Modal)**: Centered popup displays live spinner while downloading archive, unpacking `.zip` / `.ass`, and running ALASS audio voice activity alignment against video stream.
-6. **Step 5 (Completion & Player Trigger)**: Modal displays resulting timing offset and destination path; user can press `[p]` to immediately launch mpv with synced subtitle or `[q]` to exit.
+1. **Startup**: Entrypoint parses CLI flags & dispatches command.
+2. **Execution**: Core domain logic processes inputs and evaluates rules.
+3. **Persistence / I/O**: Domain logic calls infra for disk/terminal I/O.
+4. **Exit**: Graceful termination with standard exit codes.
 
-## 5. Verification Commands
+## 5. Build, Test & Lint Gates (Not Runtime Verification)
 ```bash
-# Build
-cargo build --release
-
-# Test
+cargo build --release --target x86_64-unknown-linux-gnu
 cargo test --all-targets
-
-# Lint & Format
-cargo clippy --all-targets -- -D warnings
-cargo fmt --check
+cargo clippy --all-targets -- -D warnings && cargo fmt --check
+# Gates only; verify changed behavior by running the app/binary/UI.
 ```
-
-## 6. Recent Iteration Changes
-- **2026-12-23 (v0.2.2 - TUI List Scrolling Fix)**:
-  - Added persistent `ListState` fields for video, anime, and subtitle pickers in `src/tui/app.rs`.
-  - Switched all three list views in `src/tui/views.rs` from stateless `render_widget` to `render_stateful_widget` so Ratatui scrolls to keep the selected row visible.
-  - Updated render pipeline (`src/tui/render.rs`, `src/tui.rs`) to pass mutable app state into rendering.
-  - Added subtitle list scroll regression test in `src/tui/views/tests.rs`.
-- **2026-12-18 (v0.2.1 - BD/BDRip Priority Sorting & Subtitled Video Filter)**:
-  - Added stable BD/BDRip/Blu-ray subtitle priority sorting on top of provider ordering (`src/provider/filter.rs`).
-  - Added sidecar subtitle detection (`src/scanner/subtitles.rs`) and `[Tab]` toggle in video picker (`Hide Subbed: ON` by default) with `[SUB]` badge and status line (`src/tui/app.rs`, `src/tui/views.rs`, `src/tui/render.rs`).
-  - Added `cargo fmt --check`, `cargo clippy`, and `cargo test` steps to `.github/workflows/release.yml`.
-- **2026-11-17 (v0.1.9 - Full Ratatui TUI Interface)**:
-  - Replaced line-prompt inquirer interface with a full-screen interactive **Ratatui (0.29)** TUI powered by **Crossterm (0.28)**.
-  - Implemented 5-step stepper header (`Video ──► Database ──► Subtitle ──► Sync ──► Done`).
-  - Implemented split two-column card views with live fuzzy filtering for videos, anime titles, and subtitle releases.
-  - Implemented color-coded provider badges (`[Jimaku.cc]` in Magenta, `[Kitsunekko]` in Yellow).
-  - Implemented animated audio synchronization popup dialog with braille spinner.
-  - Implemented completion screen with instant `[p]` launch into `mpv`.
-  - Retained `--cli` flag for headless / piped / legacy CLI workflows.
-- **2026-11-17 (v0.1.8 - Kitsunekko Dual-Provider Integration)**:
-  - Added native **Kitsunekko** provider support (`src/provider/kitsunekko.rs`) alongside Jimaku.cc.
-  - Implemented `UnifiedAnimeEntry` with cross-provider linking via `normalize_title`.
-  - Added concurrent dual-provider fetching (`tokio::join!`) with 30-day disk caching.
-  - Added special/OVA preservation in `filter_subtitles`.

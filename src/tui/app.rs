@@ -206,16 +206,13 @@ impl App {
                 self.filter_animes();
             }
             KeyCode::Enter => {
-                if let Some(&real_idx) = self.filtered_anime_indices.get(self.selected_anime_idx) {
-                    let entry = self.anime_entries[real_idx].clone();
-                    self.selected_anime = Some(entry.clone());
-                    if let Some(ref vid) = self.selected_video {
-                        self.is_loading = true;
-                        self.status_message =
-                            "Fetching subtitles from Jimaku & Kitsunekko...".to_string();
-                        return Some(AppAction::FetchSubtitles(entry, vid.clone()));
-                    }
-                }
+                let &real_idx = self.filtered_anime_indices.get(self.selected_anime_idx)?;
+                let entry = self.anime_entries[real_idx].clone();
+                self.selected_anime = Some(entry.clone());
+                let vid = self.selected_video.as_ref()?;
+                self.is_loading = true;
+                self.status_message = "Fetching subtitles from Jimaku & Kitsunekko...".to_string();
+                return Some(AppAction::FetchSubtitles(entry, vid.clone()));
             }
             _ => {}
         }
@@ -238,15 +235,13 @@ impl App {
                 }
             }
             KeyCode::Enter => {
-                if let Some(sub) = self.subtitles.get(self.selected_sub_idx) {
-                    self.selected_sub = Some(sub.clone());
-                    if let Some(ref vid) = self.selected_video {
-                        self.is_loading = true;
-                        self.step = AppStep::Syncing;
-                        self.status_message = "Downloading and aligning subtitle...".to_string();
-                        return Some(AppAction::DownloadAndSync(sub.clone(), vid.clone()));
-                    }
-                }
+                let sub = self.subtitles.get(self.selected_sub_idx)?.clone();
+                self.selected_sub = Some(sub.clone());
+                let vid = self.selected_video.as_ref()?;
+                self.is_loading = true;
+                self.step = AppStep::Syncing;
+                self.status_message = "Downloading and aligning subtitle...".to_string();
+                return Some(AppAction::DownloadAndSync(sub, vid.clone()));
             }
             _ => {}
         }

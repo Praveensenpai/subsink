@@ -203,58 +203,59 @@ pub fn natural_path_cmp(left: &Path, right: &Path) -> Ordering {
     natural_cmp(&left.to_string_lossy(), &right.to_string_lossy())
 }
 
+fn trim_leading_zeros(num: &[u8]) -> &[u8] {
+    let pos = num
+        .iter()
+        .position(|d| *d != b'0')
+        .unwrap_or(num.len().saturating_sub(1));
+    &num[pos..]
+}
+
+fn cmp_digit_run(
+    left_bytes: &[u8],
+    right_bytes: &[u8],
+    left_idx: &mut usize,
+    right_idx: &mut usize,
+) -> Ordering {
+    let left_start = *left_idx;
+    let right_start = *right_idx;
+    while *left_idx < left_bytes.len() && left_bytes[*left_idx].is_ascii_digit() {
+        *left_idx += 1;
+    }
+    while *right_idx < right_bytes.len() && right_bytes[*right_idx].is_ascii_digit() {
+        *right_idx += 1;
+    }
+    let left_num = trim_leading_zeros(&left_bytes[left_start..*left_idx]);
+    let right_num = trim_leading_zeros(&right_bytes[right_start..*right_idx]);
+    left_num
+        .len()
+        .cmp(&right_num.len())
+        .then_with(|| left_num.cmp(right_num))
+}
+
 pub fn natural_cmp(left: &str, right: &str) -> Ordering {
     let left_bytes = left.as_bytes();
     let right_bytes = right.as_bytes();
     let (mut left_index, mut right_index) = (0, 0);
 
     while left_index < left_bytes.len() && right_index < right_bytes.len() {
-        let left_is_digit = left_bytes[left_index].is_ascii_digit();
-        let right_is_digit = right_bytes[right_index].is_ascii_digit();
-
-        if left_is_digit && right_is_digit {
-            let left_start = left_index;
-            let right_start = right_index;
-
-            while left_index < left_bytes.len() && left_bytes[left_index].is_ascii_digit() {
-                left_index += 1;
+        let both_digits =
+            left_bytes[left_index].is_ascii_digit() && right_bytes[right_index].is_ascii_digit();
+        if both_digits {
+            let ord = cmp_digit_run(left_bytes, right_bytes, &mut left_index, &mut right_index);
+            if ord != Ordering::Equal {
+                return ord;
             }
-            while right_index < right_bytes.len() && right_bytes[right_index].is_ascii_digit() {
-                right_index += 1;
-            }
-
-            let left_number = &left_bytes[left_start..left_index];
-            let right_number = &right_bytes[right_start..right_index];
-            let left_significant = left_number
-                .iter()
-                .position(|digit| *digit != b'0')
-                .unwrap_or(left_number.len().saturating_sub(1));
-            let right_significant = right_number
-                .iter()
-                .position(|digit| *digit != b'0')
-                .unwrap_or(right_number.len().saturating_sub(1));
-            let left_number = &left_number[left_significant..];
-            let right_number = &right_number[right_significant..];
-
-            match left_number.len().cmp(&right_number.len()) {
-                Ordering::Equal => match left_number.cmp(right_number) {
-                    Ordering::Equal => {}
-                    order => return order,
-                },
-                order => return order,
-            }
-        } else {
-            let left_byte = left_bytes[left_index].to_ascii_lowercase();
-            let right_byte = right_bytes[right_index].to_ascii_lowercase();
-
-            match left_byte.cmp(&right_byte) {
-                Ordering::Equal => {
-                    left_index += 1;
-                    right_index += 1;
-                }
-                order => return order,
-            }
+            continue;
         }
+        let ord = left_bytes[left_index]
+            .to_ascii_lowercase()
+            .cmp(&right_bytes[right_index].to_ascii_lowercase());
+        if ord != Ordering::Equal {
+            return ord;
+        }
+        left_index += 1;
+        right_index += 1;
     }
 
     left_bytes.len().cmp(&right_bytes.len())

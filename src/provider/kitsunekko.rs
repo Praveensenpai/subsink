@@ -109,17 +109,46 @@ impl KitsunekkoProvider {
         let cached_files: Option<Vec<SubtitleSearchResult>> =
             read_cached_json(&cache_path, CACHE_TTL_30_DAYS);
 
-        match cached_files {
-            Some(files) if !files.is_empty() => Ok(files),
-            _ => {
-                let fetched = self.scrape_folder_files(slug, anime_name).await?;
-                if !fetched.is_empty() {
-                    if let Ok(file) = File::create(&cache_path) {
-                        let _ = serde_json::to_writer(file, &fetched);
-                    }
-                }
-                Ok(fetched)
+        if let Some(files) = cached_files.filter(|f| !f.is_empty()) {
+            return Ok(files);
+        }
+        let fetched = self.scrape_folder_files(slug, anime_name).await?;
+        if !fetched.is_empty() {
+            if let Ok(file) = File::create(&cache_path) {
+                let _ = serde_json::to_writer(file, &fetched);
             }
+        }
+        Ok(fetched)
+    }
+
+    fn parse_file_entry(rel_path: &str, raw_text: &str, anime_name: &str) -> SubtitleSearchResult {
+        let clean_text = HTML_TAG_RE.replace_all(raw_text, "").trim().to_string();
+        let decoded = html_escape::decode_html_entities(&clean_text).to_string();
+        let file_name = if decoded.is_empty() {
+            rel_path
+                .split('/')
+                .next_back()
+                .unwrap_or(rel_path)
+                .to_string()
+        } else {
+            decoded
+        };
+        let ext = ["ass", "srt", "zip", "7z", "rar"]
+            .into_iter()
+            .find(|e| file_name.ends_with(&format!(".{e}")))
+            .unwrap_or("sub");
+        let encoded_path = rel_path
+            .split('/')
+            .map(urlencoding::encode)
+            .collect::<Vec<_>>()
+            .join("/");
+        SubtitleSearchResult {
+            provider: "Kitsunekko".to_string(),
+            title: format!("{anime_name} - {file_name}"),
+            episode: None,
+            language: "JP".to_string(),
+            download_url: format!("https://kitsunekko.net/{encoded_path}"),
+            file_format: ext.to_string(),
         }
     }
 
@@ -132,66 +161,16 @@ impl KitsunekkoProvider {
             "https://kitsunekko.net/dirlist.php?dir=subtitles%2Fjapanese%2F{}%2F",
             slug
         );
-        let mut results = Vec::new();
-
-        let resp = match self.client.get(&folder_url).send().await {
-            Ok(r) => r,
-            Err(_) => return Ok(results),
+        let Ok(resp) = self.client.get(&folder_url).send().await else {
+            return Ok(Vec::new());
         };
-
-        let html = match resp.text().await {
-            Ok(t) => t,
-            Err(_) => return Ok(results),
+        let Ok(html) = resp.text().await else {
+            return Ok(Vec::new());
         };
-
-        for cap in FILE_LINK_RE.captures_iter(&html) {
-            let rel_path = &cap[1];
-            let raw_text = &cap[2];
-
-            let clean_text = HTML_TAG_RE.replace_all(raw_text, "").trim().to_string();
-            let file_name = html_escape::decode_html_entities(&clean_text).to_string();
-            let file_name = if file_name.is_empty() {
-                rel_path
-                    .split('/')
-                    .next_back()
-                    .unwrap_or(rel_path)
-                    .to_string()
-            } else {
-                file_name
-            };
-
-            let ext = if file_name.ends_with(".ass") {
-                "ass"
-            } else if file_name.ends_with(".srt") {
-                "srt"
-            } else if file_name.ends_with(".zip") {
-                "zip"
-            } else if file_name.ends_with(".7z") {
-                "7z"
-            } else if file_name.ends_with(".rar") {
-                "rar"
-            } else {
-                "sub"
-            };
-
-            let encoded_path = rel_path
-                .split('/')
-                .map(urlencoding::encode)
-                .collect::<Vec<_>>()
-                .join("/");
-            let full_url = format!("https://kitsunekko.net/{}", encoded_path);
-            let display_title = format!("{} - {}", anime_name, file_name);
-
-            results.push(SubtitleSearchResult {
-                provider: "Kitsunekko".to_string(),
-                title: display_title,
-                episode: None,
-                language: "JP".to_string(),
-                download_url: full_url,
-                file_format: ext.to_string(),
-            });
-        }
-
+        let results = FILE_LINK_RE
+            .captures_iter(&html)
+            .map(|cap| Self::parse_file_entry(&cap[1], &cap[2], anime_name))
+            .collect();
         Ok(results)
     }
 }

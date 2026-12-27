@@ -114,18 +114,16 @@ impl JimakuProvider {
         let cached_files: Option<Vec<SubtitleSearchResult>> =
             read_cached_json(&cache_path, CACHE_TTL_30_DAYS);
 
-        match cached_files {
-            Some(files) if !files.is_empty() => Ok(files),
-            _ => {
-                let fetched = self.scrape_entry_files(id, anime_name).await?;
-                if !fetched.is_empty() {
-                    if let Ok(file) = File::create(&cache_path) {
-                        let _ = serde_json::to_writer(file, &fetched);
-                    }
-                }
-                Ok(fetched)
+        if let Some(files) = cached_files.filter(|f| !f.is_empty()) {
+            return Ok(files);
+        }
+        let fetched = self.scrape_entry_files(id, anime_name).await?;
+        if !fetched.is_empty() {
+            if let Ok(file) = File::create(&cache_path) {
+                let _ = serde_json::to_writer(file, &fetched);
             }
         }
+        Ok(fetched)
     }
 
     async fn scrape_entry_files(

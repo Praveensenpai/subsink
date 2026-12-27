@@ -116,10 +116,10 @@ detect_target() {
 
 1. **Error Output to Stderr**:
    ```bash
-   log_info()  { printf "\033[1;34mℹ\033[0m %s\n" "$*" >&2; }
-   log_warn()  { printf "\033[1;33m⚠\033[0m %s\n" "$*" >&2; }
-   log_error() { printf "\033[1;31m✖\033[0m %s\n" "$*" >&2; }
-   log_ok()    { printf "\033[1;32m✔\033[0m %s\n" "$*" >&2; }
+   log_info()  { printf "\033[1;34m[INFO]\033[0m %s\n" "$*" >&2; }
+   log_warn()  { printf "\033[1;33m[WARN]\033[0m %s\n" "$*" >&2; }
+   log_error() { printf "\033[1;31m[ERROR]\033[0m %s\n" "$*" >&2; }
+   log_ok()    { printf "\033[1;32m[OK]\033[0m %s\n" "$*" >&2; }
    ```
 2. **TTY Awareness**:
    Only print colors and interactive prompts when attached to a real terminal:

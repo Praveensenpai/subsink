@@ -9,7 +9,7 @@ description: >-
 
 # `karakuri` Skill: AI Codebase & Skill Repository Orchestrator
 
-The `karakuri` skill instructs AI coding agents on how to leverage the standalone native [`karakuri`](https://github.com/Praveensenpai/karakuri) CLI to enforce architectural guardrails, maintain AI-first living indexes, and ensure cross-agent skill parity.
+The `karakuri` skill instructs AI coding agents on how to use the standalone native [`karakuri`](https://github.com/Praveensenpai/karakuri) CLI to enforce architectural guardrails, maintain AI-first living indexes, and ensure cross-agent skill parity.
 
 ---
 
@@ -149,6 +149,26 @@ Do not install blindly. On project entry:
 
    where `<list>` is the corrected, comma-separated stacks (for example `--stack rust,python`). `--all` installs every skill; `--auto` is the explicit form of the default.
 4. Re-run `karakuri ensure .` after switching branches that change the stack.
+
+---
+
+### 2.6 Full Workflow (`karakuri full`)
+Runs all five project-entry and verification steps in order, stopping immediately on failure:
+
+```bash
+# Interactive confirmation before running all steps
+karakuri full
+
+# Non-interactive (skips confirmation prompt)
+karakuri full --yes
+```
+
+Sequence executed:
+1. `karakuri update` (if the binary is replaced, re-executes the updated binary with `KARAKURI_SKIP_UPDATE=1` so Steps 2–5 use the latest embedded rules and skills).
+2. `karakuri ensure .` (generic + stack-matching skills only).
+3. `karakuri install -g -r -y` and `karakuri install -p -r -y` (global and project rule files).
+4. `karakuri digest .` (writes updated `CODEBASE.md`).
+5. `karakuri audit .` (prints report and exits with code 1 if violations exist).
 
 ---
 
