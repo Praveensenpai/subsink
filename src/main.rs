@@ -14,7 +14,6 @@ mod ui;
 use provider::{SubtitleProvider, SubtitleSearchResult, UnifiedAnimeEntry};
 use syncer::SubtitleSyncer;
 
-#[tokio::main]
 mod self_update;
 
 #[tokio::main]
