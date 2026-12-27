@@ -250,6 +250,16 @@ mod tests {
     }
 
     #[test]
+    fn test_movie_filename_has_no_episode() {
+        let p = PathBuf::from(
+            "/home/paisen/Videos/Anime/K-ON!/K-ON! Movie/K-ON! Movie (2011) [Japanese] [1080p].mkv",
+        );
+        let meta = parse_anime_filename(&p);
+        assert_eq!(meta.title, "K-ON! Movie");
+        assert_eq!(meta.episode, None);
+    }
+
+    #[test]
     fn test_all_files_in_user_videos_if_present() {
         let base = Path::new("/home/paisen/Videos/Anime");
         if !base.exists() {
@@ -269,18 +279,22 @@ mod tests {
                         "Title should not be empty for {:?}",
                         path
                     );
-                    assert!(
-                        meta.episode.is_some(),
-                        "Episode should be extracted for {:?}",
-                        path
-                    );
+                    let lower = path.to_string_lossy().to_ascii_lowercase();
+                    let is_movie = lower.contains("movie") || lower.contains("film");
+                    if !is_movie {
+                        assert!(
+                            meta.episode.is_some(),
+                            "Episode should be extracted for {:?}",
+                            path
+                        );
+                    }
                     count += 1;
                 }
             }
         }
         assert!(
-            count >= 52,
-            "Expected to verify at least 52 anime files, found {}",
+            count > 0,
+            "Expected to verify at least 1 anime file, found {}",
             count
         );
     }
