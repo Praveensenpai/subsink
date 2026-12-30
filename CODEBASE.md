@@ -15,7 +15,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
 
 ## 3. Module & Interface Skeleton
 
-### `src/main.rs` (Role: general, Lines: 282)
+### `src/main.rs` (Role: general, Lines: 301)
 - **Responsibility**: Core general logic in src/main.rs
 - **Imports**: use anyhow :: { bail , Result } , use inquire :: { Select , Text } , use std :: env , use std :: path :: { Path , PathBuf } , use provider :: { SubtitleProvider , SubtitleSearchResult , UnifiedAnimeEntry } , use syncer :: SubtitleSyncer 
 

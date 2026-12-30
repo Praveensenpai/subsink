@@ -14,17 +14,25 @@ mod ui;
 use provider::{SubtitleProvider, SubtitleSearchResult, UnifiedAnimeEntry};
 use syncer::SubtitleSyncer;
 
-mod self_update;
+const UPDATE: koushin::UpdateConfig = koushin::UpdateConfig::new(
+    "Praveensenpai/subsink",
+    "subsink",
+    env!("CARGO_PKG_VERSION"),
+    "SUBSINK_NO_UPDATE_CHECK",
+)
+.with_preferred_asset(koushin::PreferredAsset::linux_x86_64(
+    "subsink-linux-x86_64.tar.gz",
+));
 
 #[tokio::main]
 async fn main() -> Result<()> {
     let args: Vec<String> = env::args().skip(1).collect();
     if args.first().is_some_and(|a| a == "update") {
         let yes = args.iter().skip(1).any(|a| a == "-y" || a == "--yes");
-        self_update::run_update_cli(yes).map_err(|e| anyhow::anyhow!(e))?;
+        koushin::run_update_cli(&UPDATE, yes).map_err(|e| anyhow::anyhow!(e))?;
         return Ok(());
     }
-    let update_rx = self_update::spawn_background_check();
+    let update_rx = koushin::spawn_background_check(&UPDATE);
     let res = match parse_cli_args(&args)? {
         CliAction::Help => {
             print_help();
@@ -38,7 +46,7 @@ async fn main() -> Result<()> {
         CliAction::Cli => run_cli_app().await,
         CliAction::Tui => run_tui_app().await,
     };
-    self_update::report_if_ready(update_rx);
+    koushin::report_if_ready(&UPDATE, update_rx);
     res
 }
 
