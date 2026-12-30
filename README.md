@@ -1,4 +1,4 @@
-# ⛩️ 字幕シンク • SUBSINK
+# 字幕シンク • SUBSINK
 
 > **Blazing-Fast Interactive TUI Japanese Anime Subtitle Fetcher & Voice-Aligned Auto-Syncer.**
 
@@ -29,19 +29,19 @@
 
 ---
 
-## ✨ Features
+## Features
 
-- 🖥️ **Full-Screen Interactive Ratatui TUI**: Built with `ratatui 0.29` & `crossterm 0.28`. Two-column split layout with real-time video inspection, live fuzzy database search, and audio alignment modals.
-- 🦊 **Dual Subtitle Providers**: Smart dual aggregation querying both **Jimaku.cc** and **Kitsunekko** in parallel, linked via normalized title hashing. Never miss an OVA or TV episode.
-- ⚡ **Instant Local Fuzzy Match**: Caches 7,200+ unified anime titles locally with 30-day disk caching for `< 5ms` instant search as you type.
-- 🎯 **Automated ALASS Audio Alignment**: Uses voice activity detection (VAD) to shift subtitle timestamps directly against your video's audio stream.
-- 🏷️ **Smart Filename Parser**: Automatically strips release group tags (`[VCB-Studio]`, `1080p`, `x265`, etc.) to extract clean anime titles and episode numbers.
-- 🎬 **Direct MPV Playback**: Press `[p]` upon completion to immediately test synchronized subtitles in `mpv`.
-- 🕹️ **Headless / CLI Mode**: Retains `--cli` flag for classic inquirer wizard workflows or scripted environments.
+- **Full-Screen Interactive Ratatui TUI**: Built with `ratatui 0.29` & `crossterm 0.28`. Two-column split layout with real-time video inspection, live fuzzy database search, and audio alignment modals.
+- **Dual Subtitle Providers**: Smart dual aggregation querying both **Jimaku.cc**and **Kitsunekko**in parallel, linked via normalized title hashing. Never miss an OVA or TV episode.
+- **Instant Local Fuzzy Match**: Caches 7,200+ unified anime titles locally with 30-day disk caching for `< 5ms` instant search as you type.
+- **Automated ALASS Audio Alignment**: Uses voice activity detection (VAD) to shift subtitle timestamps directly against your video's audio stream.
+- **Smart Filename Parser**: Automatically strips release group tags (`[VCB-Studio]`, `1080p`, `x265`, etc.) to extract clean anime titles and episode numbers.
+- **Direct MPV Playback**: Press `[p]` upon completion to immediately test synchronized subtitles in `mpv`.
+- **Headless / CLI Mode**: Retains `--cli` flag for classic inquirer wizard workflows or scripted environments.
 
 ---
 
-## ⚙️ Prerequisites
+## Prerequisites
 
 1. **Rust & Cargo**:
    ```bash
@@ -59,7 +59,7 @@
 
 ---
 
-## 🚀 Installation
+## Installation
 
 ### Quick Install (Pre-compiled Linux Binary)
 
@@ -78,7 +78,7 @@ install -m 755 target/release/subsink ~/.local/bin/subsink
 
 ---
 
-## 🎧 Workflow Overview
+## Workflow Overview
 
 ```text
 [Raw Video (.mkv)] ──► [subsink TUI] ──► [Jimaku + Kitsunekko] ──► [ALASS Audio Sync] ──► [<name>.ja.srt]
@@ -96,6 +96,6 @@ install -m 755 target/release/subsink ~/.local/bin/subsink
 
 ---
 
-## 📜 License
+## License
 
 MIT License © [Praveensenpai](https://github.com/Praveensenpai)
