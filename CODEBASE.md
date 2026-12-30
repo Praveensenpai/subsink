@@ -19,7 +19,7 @@ Entrypoint ──> CLI/Parser ──> Domain Logic ──> Infra/IO
 - **Responsibility**: Core general logic in src/main.rs
 - **Imports**: use anyhow :: { bail , Result } , use inquire :: { Select , Text } , use std :: env , use std :: path :: { Path , PathBuf } , use provider :: { SubtitleProvider , SubtitleSearchResult , UnifiedAnimeEntry } , use syncer :: SubtitleSyncer 
 
-### `src/parser.rs` (Role: general, Lines: 301)
+### `src/parser.rs` (Role: general, Lines: 296)
 - **Responsibility**: Core general logic in src/parser.rs
 - **Imports**: use regex :: Regex , use std :: path :: Path , use std :: sync :: LazyLock 
 - **Types & Enums**:
