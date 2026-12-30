@@ -55,6 +55,7 @@ jobs:
           mkdir -p dist
           cp target/release/subsink dist/
           tar -czvf subsink-linux-x86_64.tar.gz -C dist subsink
+          sha256sum subsink-linux-x86_64.tar.gz > subsink-linux-x86_64.tar.gz.sha256
 
       - name: Upload Release Artifact to GitHub Releases
         if: startsWith(github.ref, 'refs/tags/v')
@@ -62,6 +63,8 @@ jobs:
         with:
           name: "subsink ${{ github.ref_name }}"
           generate_release_notes: true
-          files: subsink-linux-x86_64.tar.gz
+          files: |
+            subsink-linux-x86_64.tar.gz
+            subsink-linux-x86_64.tar.gz.sha256
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
