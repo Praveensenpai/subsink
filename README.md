@@ -1,101 +1,71 @@
-# 字幕シンク • SUBSINK
+<div align="center">
 
-> **Blazing-Fast Interactive TUI Japanese Anime Subtitle Fetcher & Voice-Aligned Auto-Syncer.**
+# subsink
 
-[![Rust](https://img.shields.io/badge/Language-Rust-orange.svg?style=flat-square&logo=rust)](https://www.rust-lang.org/)
-[![License](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
-[![Sync](https://img.shields.io/badge/Engine-ALASS-brightgreen.svg?style=flat-square)](https://github.com/kaegi/alass)
-[![Jimaku](https://img.shields.io/badge/Provider-Jimaku.cc-purple.svg?style=flat-square)](https://jimaku.cc)
-[![Kitsunekko](https://img.shields.io/badge/Provider-Kitsunekko-yellow.svg?style=flat-square)](https://kitsunekko.net)
+**Find Japanese anime subtitles and sync them automatically to your video files in one terminal flow.**
 
----
+[![Download Latest](https://img.shields.io/badge/Download-Latest_Release-89b4fa?style=for-the-badge&logo=github&logoColor=1e1e2e)](https://github.com/Praveensenpai/subsink/releases/latest)
+[![Quick Start](https://img.shields.io/badge/Quick_Start-Install-a6e3a1?style=for-the-badge&logo=linux&logoColor=1e1e2e)](#quick-start)
+[![Usage](https://img.shields.io/badge/Usage-Commands-cba6f7?style=for-the-badge&logo=gnubash&logoColor=1e1e2e)](#usage)
+[![Report Issue](https://img.shields.io/badge/Support-Issues-f38ba8?style=for-the-badge&logo=github&logoColor=1e1e2e)](https://github.com/Praveensenpai/subsink/issues)
 
-```text
-┌─────────────────────────────────────────────────────────────────────────────────────────────┐
-│ ⛩️  S U B S I N K   [1. Video] ──► [2. Database] ──► [3. Subtitle] ──► [4. Sync] ──► [5. Done]  │
-├──────────────────────────────────────────────────────────┬──────────────────────────────────┤
-│ ❯ Search: heya camp                                      │ Video Details / Anime Metadata   │
-│   • Heya Camp (Room Camp) [へやキャン△]                  │ ──────────────────────────────── │
-│     Provider: [Jimaku.cc] [Kitsunekko]                   │ Romaji:    Heya Camp             │
-│   • Yuru Camp (Laid-Back Camp) [ゆるキャン△]             │ English:   Room Camp             │
-│   • Yuru Camp Season 2                                   │ Japanese:  へやキャン△           │
-│                                                          │ Matches:   12 episodes + OVA/SP  │
-├──────────────────────────────────────────────────────────┴──────────────────────────────────┤
-│ Hotkeys: [↑/↓] Navigate  •  [Type] Fuzzy Search  •  [Enter] Select  •  [p] Play  •  [Esc] Back │
-└─────────────────────────────────────────────────────────────────────────────────────────────┘
-```
+![Release](https://img.shields.io/github/v/release/Praveensenpai/subsink?style=flat-square&color=cba6f7)
+![Platform](https://img.shields.io/badge/Platform-Linux-FCC624?style=flat-square&logo=linux&logoColor=black)
+![License](https://img.shields.io/badge/License-MIT-89b4fa?style=flat-square)
 
-**`subsink`** is a high-performance interactive terminal user interface (TUI) written in Rust designed for Japanese language learners and immersion fans. It automates discovering raw anime video files, fuzzy-searching 7,200+ Japanese anime titles across both **Jimaku.cc** and **Kitsunekko**, downloading subtitle archives, and automatically aligning speech timings to video audio using **ALASS**.
+</div>
 
 ---
 
-## Features
+## <img src="https://api.iconify.design/lucide/sparkles.svg?color=%23cba6f7" width="18" height="18" align="absmiddle" /> Features
 
-- **Full-Screen Interactive Ratatui TUI**: Built with `ratatui 0.29` & `crossterm 0.28`. Two-column split layout with real-time video inspection, live fuzzy database search, and audio alignment modals.
-- **Dual Subtitle Providers**: Smart dual aggregation querying both **Jimaku.cc**and **Kitsunekko**in parallel, linked via normalized title hashing. Never miss an OVA or TV episode.
-- **Instant Local Fuzzy Match**: Caches 7,200+ unified anime titles locally with 30-day disk caching for `< 5ms` instant search as you type.
-- **Automated ALASS Audio Alignment**: Uses voice activity detection (VAD) to shift subtitle timestamps directly against your video's audio stream.
-- **Smart Filename Parser**: Automatically strips release group tags (`[VCB-Studio]`, `1080p`, `x265`, etc.) to extract clean anime titles and episode numbers.
-- **Direct MPV Playback**: Press `[p]` upon completion to immediately test synchronized subtitles in `mpv`.
-- **Headless / CLI Mode**: Retains `--cli` flag for classic inquirer wizard workflows or scripted environments.
-
----
-
-## Prerequisites
-
-1. **Rust & Cargo**:
-   ```bash
-   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-   ```
-2. **ffmpeg** (for audio extraction):
-   ```bash
-   # Arch Linux / Omarchy
-   sudo pacman -S ffmpeg
-   ```
-3. **ALASS** (Subtitle Synchronization Engine):
-   ```bash
-   cargo install alass-cli
-   ```
+| | Feature | What it does |
+| :---: | :--- | :--- |
+| <img src="https://api.iconify.design/lucide/search.svg?color=%2389b4fa" width="16" height="16" /> | **Dual Search** | Searches Jimaku.cc and Kitsunekko together across 7,200+ anime titles. |
+| <img src="https://api.iconify.design/lucide/audio-waveform.svg?color=%23a6e3a1" width="16" height="16" /> | **Auto Timing Sync** | Aligns subtitle timestamps directly to your video's speech using ALASS. |
+| <img src="https://api.iconify.design/lucide/sparkles.svg?color=%23f9e2af" width="16" height="16" /> | **Smart Title Cleanup** | Reads release filenames automatically to match the right show and episode. |
+| <img src="https://api.iconify.design/lucide/play.svg?color=%23cba6f7" width="16" height="16" /> | **Instant Preview** | Press `p` when finished to watch right away in `mpv`. |
 
 ---
 
-## Installation
+## <img src="https://api.iconify.design/lucide/download.svg?color=%2389b4fa" width="18" height="18" align="absmiddle" /> Quick Start
 
-### Quick Install (Pre-compiled Linux Binary)
+Requires `ffmpeg` and `alass-cli`.
 
 ```bash
-curl -fsSL -H 'Cache-Control: no-cache' https://raw.githubusercontent.com/Praveensenpai/subsink/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Praveensenpai/subsink/main/install.sh | bash
 ```
 
-### Build from Source
+Update anytime:
+
+```bash
+subsink update
+```
+
+<details>
+<summary>Build from source</summary>
 
 ```bash
 git clone https://github.com/Praveensenpai/subsink.git
-cd subsink
-cargo build --release
-install -m 755 target/release/subsink ~/.local/bin/subsink
+cd subsink && cargo build --release
+install -Dm 755 target/release/subsink ~/.local/bin/subsink
 ```
+
+</details>
 
 ---
 
-## Workflow Overview
+## <img src="https://api.iconify.design/lucide/terminal.svg?color=%23a6e3a1" width="18" height="18" align="absmiddle" /> Usage
 
-```text
-[Raw Video (.mkv)] ──► [subsink TUI] ──► [Jimaku + Kitsunekko] ──► [ALASS Audio Sync] ──► [<name>.ja.srt]
-                                                                                                │
-                                                                                                ▼
-                                                                                         [mpv / impd]
+```bash
+subsink        # Launch the interactive picker
+subsink --cli  # Use simple step-by-step prompts
 ```
 
-1. Run `subsink` anywhere in your terminal.
-2. Filter and choose your raw anime video file.
-3. Live fuzzy search through 7,200+ anime titles across Jimaku and Kitsunekko.
-4. Select your preferred subtitle release.
-5. `subsink` downloads, aligns timestamps via ALASS, and outputs `<video_stem>.ja.<ext>`.
-6. Press `[p]` to immediately launch `mpv` with synced subtitles, or `[q]` to exit.
+Pick a video, choose a subtitle release, and `subsink` saves the synced subtitle right next to your video.
 
 ---
 
 ## License
 
-MIT License © [Praveensenpai](https://github.com/Praveensenpai)
+MIT License · [Praveensenpai](https://github.com/Praveensenpai)
